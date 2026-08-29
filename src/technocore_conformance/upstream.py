@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -29,15 +30,35 @@ class UpstreamLock:
 
 def load_upstream_lock(path: Path) -> UpstreamLock:
     try:
-        payload: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-        return UpstreamLock(
-            repository=str(payload["repository"]),
-            commit_sha=str(payload["commit_sha"]),
-            inspection_date=str(payload["inspection_date"]),
-            compatibility_notes=str(payload["compatibility_notes"]),
-        )
+        return _parse_upstream_lock(path.read_text(encoding="utf-8"))
     except (OSError, KeyError, TypeError, json.JSONDecodeError) as error:
         raise ConformanceError(f"cannot load upstream lock {path}: {error}") from error
+
+
+def bundled_upstream_lock() -> UpstreamLock:
+    """Load the upstream contract embedded in both source and wheel distributions."""
+    try:
+        source_lock = Path(__file__).resolve().parents[2] / "upstream.lock.json"
+        if source_lock.is_file():
+            return load_upstream_lock(source_lock)
+        contents = (
+            files("technocore_conformance")
+            .joinpath("upstream.lock.json")
+            .read_text(encoding="utf-8")
+        )
+        return _parse_upstream_lock(contents)
+    except (FileNotFoundError, KeyError, TypeError, json.JSONDecodeError) as error:
+        raise ConformanceError(f"cannot load bundled upstream lock: {error}") from error
+
+
+def _parse_upstream_lock(contents: str) -> UpstreamLock:
+    payload: dict[str, Any] = json.loads(contents)
+    return UpstreamLock(
+        repository=str(payload["repository"]),
+        commit_sha=str(payload["commit_sha"]),
+        inspection_date=str(payload["inspection_date"]),
+        compatibility_notes=str(payload["compatibility_notes"]),
+    )
 
 
 def upstream_sha(checkout: Path) -> str:
@@ -49,6 +70,17 @@ def upstream_sha(checkout: Path) -> str:
         ).strip()
     except (OSError, subprocess.CalledProcessError) as error:
         raise ConformanceError(f"cannot determine upstream SHA: {error}") from error
+
+
+def verify_upstream_checkout(checkout: Path) -> str:
+    """Reject a checkout whose revision differs from this harness's inspected contract."""
+    actual = upstream_sha(checkout)
+    expected = bundled_upstream_lock().commit_sha
+    if actual != expected:
+        raise ConformanceError(
+            f"upstream checkout revision mismatch: expected {expected}, found {actual}"
+        )
+    return actual
 
 
 def find_free_port() -> int:

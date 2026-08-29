@@ -10,7 +10,21 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = { text = "Apache-2.0" }
 authors = [{ name = "technocore-conformance contributors" }]
+keywords = ["conformance", "interoperability", "technocore", "protocol"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Testing",
+]
 dependencies = ["cryptography>=44,<47", "httpx>=0.28,<1"]
+
+[project.urls]
+Homepage = "https://github.com/MrFaruk0/technocore-conformance"
+Issues = "https://github.com/MrFaruk0/technocore-conformance/issues"
+Source = "https://github.com/MrFaruk0/technocore-conformance"
 
 [project.scripts]
 technocore-conformance = "technocore_conformance.cli:main"
@@ -24,6 +38,9 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/technocore_conformance"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"upstream.lock.json" = "technocore_conformance/upstream.lock.json"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

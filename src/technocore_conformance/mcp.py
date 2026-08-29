@@ -11,6 +11,7 @@ from time import perf_counter
 from typing import Any, cast
 
 from .models import CheckResult, CheckStatus, ConformanceError, Profile, Target
+from .upstream import verify_upstream_checkout
 
 _EXPECTED_TOOLS = {
     "read_room",
@@ -34,6 +35,7 @@ def run_mcp_parity_checks(mcp_root: Path) -> list[CheckResult]:
     started = perf_counter()
     target = Target(Profile.LOCAL, "http://127.0.0.1")
     try:
+        verify_upstream_checkout(mcp_root.parent)
         tools = _listed_tools(mcp_root)
         names = {tool["name"] for tool in tools}
         if names != _EXPECTED_TOOLS:

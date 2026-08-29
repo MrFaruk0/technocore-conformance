@@ -15,7 +15,7 @@ from .live import run_live_readonly_checks
 from .mcp import run_mcp_parity_checks
 from .models import ConformanceError, Profile, Target
 from .reporting import RunReport
-from .upstream import LocalUpstreamServer, python_is_compatible, upstream_sha
+from .upstream import LocalUpstreamServer, python_is_compatible, verify_upstream_checkout
 
 OutputFormat = Literal["text", "json"]
 
@@ -32,7 +32,7 @@ def run_doctor(upstream: Path) -> list[DoctorCheck]:
     if not upstream.is_dir():
         return checks + [DoctorCheck("Upstream checkout", False, str(upstream))]
     try:
-        sha = upstream_sha(upstream)
+        sha = verify_upstream_checkout(upstream)
     except ConformanceError as error:
         return checks + [DoctorCheck("Upstream checkout", False, str(error))]
     checks.append(DoctorCheck("Upstream checkout", True, sha))
@@ -58,6 +58,7 @@ def run_doctor(upstream: Path) -> list[DoctorCheck]:
 
 def run_local_checks(upstream: Path, *, include_mcp: bool = False) -> RunReport:
     """Launch a disposable target and execute every state-changing check there."""
+    verify_upstream_checkout(upstream)
     with LocalUpstreamServer(upstream) as server:
         target = Target(Profile.LOCAL, server.base_url)
         results = run_unsigned_core_checks(target) + run_signed_identity_checks(target)

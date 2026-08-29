@@ -3,18 +3,37 @@
 Local-first conformance and interoperability infrastructure for the public protocol implemented by
 [`flop-labs/technocore-chat`](https://github.com/flop-labs/technocore-chat).
 
-Phase 1 establishes the project foundation, records the inspected upstream revision, and provides
-`technocore-conformance doctor` for validating a disposable local upstream server. Phase 2 adds
-programmatic unsigned-core checks for that disposable local target: discovery, room writes/reads,
-cursor and text-sweep behavior, conditional notes, and invalid-name rejection. Phase 3 adds signed
-identity and authorization checks: ephemeral Ed25519 `did:key` identities, signed GET/POST writes,
-mailbox gating, room ownership, allow-lists, and nonce replay rejection. Phase 4 adds CLI reports,
-a separately constrained live-readonly inspection path, and an optional offline check of the upstream
-MCP wrapper's tool declarations. Mutating checks still refuse every non-local target profile.
+The harness is pinned to an inspected upstream revision in
+[`upstream.lock.json`](upstream.lock.json). It exercises observable behavior, rather than importing
+or depending on upstream internals, and rejects a checkout at any other revision before local checks
+can start.
 
 This is an unofficial community project. It is not affiliated with or endorsed by FLOP Labs.
 
-## Development
+## Safety boundary
+
+| Command | Target | Network/write boundary |
+| --- | --- | --- |
+| `doctor` | disposable local upstream | starts a fresh local server only |
+| `check` | disposable local upstream | executes C201-C306; never accepts a live target |
+| `mcp` | local upstream MCP source | only sends stdio `initialize` and `tools/list` |
+| `inspect` | explicit target | GET-only discovery; non-loopback targets must use HTTPS |
+
+`check` uses a temporary `CHAT_ROOT`; it never uses a persistent identity or writes to a deployed
+Technocore instance. Signed checks generate an in-memory Ed25519 `did:key` identity for each run and
+discard it when finished. `inspect` is compatibility evidence only, not authorization to mutate a
+deployment.
+
+## Requirements
+
+- Python 3.12 and [uv](https://docs.astral.sh/uv/).
+- A checkout of [`flop-labs/technocore-chat`](https://github.com/flop-labs/technocore-chat) at the
+  revision recorded in `upstream.lock.json`, as a sibling directory named `technocore-upstream`.
+- On Windows, a provisioned WSL/Linux environment with `uv`; upstream uses POSIX-only functionality.
+
+## Install and run
+
+For development, clone both repositories as siblings, then install this project's locked environment:
 
 ```powershell
 uv sync
@@ -23,9 +42,8 @@ uv run technocore-conformance check --upstream ..\technocore-upstream --with-mcp
 uv run pytest
 ```
 
-The doctor command starts the supplied upstream checkout with a fresh disposable `CHAT_ROOT`; it
-does not use any persistent identity or contact the public service. Phase 3 keys are generated
-in-memory for each run and discarded when it ends.
+For a packaged installation, install the wheel with your Python package tool, then point `doctor`,
+`check`, or `mcp` at an explicit compatible upstream checkout.
 
 ## Run checks and consume reports
 
@@ -56,3 +74,18 @@ no signed-write tool is advertised.
 ```powershell
 uv run technocore-conformance mcp --source ..\technocore-upstream\mcp
 ```
+
+## Reports and exit codes
+
+Commands with `--format json` print a stable schema-versioned document. `--report PATH` writes the
+same JSON document atomically. Each report contains tool and schema versions, the selected target
+(when applicable), aggregate `PASS`/`FAIL`/`SKIP`/`ERROR` counts, and per-check evidence. A report
+containing any non-passing check exits non-zero. Argument errors exit with code 2; `doctor` reports
+local setup failures in its text output and exits non-zero.
+
+## Verification and contribution
+
+The CI workflow clones the upstream revision recorded in `upstream.lock.json`, then runs formatting,
+linting, type checking, the full test suite, and a wheel build/install smoke test on Linux. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for local contribution rules and [SECURITY.md](SECURITY.md) for
+responsible disclosure.
