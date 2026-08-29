@@ -60,7 +60,7 @@ def find_free_port() -> int:
 class LocalUpstreamServer:
     """A disposable, subprocess-backed upstream instance for local tests and doctor."""
 
-    def __init__(self, checkout: Path, *, startup_timeout: float = 30.0) -> None:
+    def __init__(self, checkout: Path, *, startup_timeout: float = 120.0) -> None:
         self.checkout = checkout.resolve()
         self.startup_timeout = startup_timeout
         self.port = find_free_port()

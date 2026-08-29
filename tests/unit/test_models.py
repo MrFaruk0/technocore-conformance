@@ -33,3 +33,12 @@ def test_profile_parse_rejects_unknown_value() -> None:
     assert Profile.parse("live-readonly") is Profile.LIVE_READONLY
     with pytest.raises(ValueError, match="unknown profile"):
         Profile.parse("production")
+
+
+def test_target_safety_invariants_reject_unexpected_network_boundaries() -> None:
+    with pytest.raises(ValueError, match="loopback"):
+        Target(Profile.LOCAL, "https://example.test")
+    with pytest.raises(ValueError, match="HTTPS"):
+        Target(Profile.LIVE_READONLY, "http://example.test")
+    with pytest.raises(ValueError, match="credentials"):
+        Target(Profile.LIVE_READONLY, "https://user:secret@example.test")

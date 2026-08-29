@@ -2,7 +2,9 @@
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from ipaddress import ip_address
 from typing import Self
+from urllib.parse import urlsplit
 
 type JSONValue = None | bool | int | float | str | list[JSONValue] | dict[str, JSONValue]
 
@@ -34,8 +36,28 @@ class Target:
     base_url: str
 
     def __post_init__(self) -> None:
-        if not self.base_url.startswith(("http://", "https://")):
+        parsed = urlsplit(self.base_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             raise ValueError("target base URL must start with http:// or https://")
+        if parsed.username or parsed.password:
+            raise ValueError("target base URL must not include credentials")
+        if self.profile is Profile.LOCAL and not _is_loopback_host(parsed.hostname):
+            raise ValueError("local target profile requires a loopback host")
+        if (
+            self.profile is Profile.LIVE_READONLY
+            and parsed.scheme != "https"
+            and not _is_loopback_host(parsed.hostname)
+        ):
+            raise ValueError("live-readonly targets require HTTPS outside loopback")
+
+
+def _is_loopback_host(host: str) -> bool:
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 @dataclass(frozen=True, slots=True)

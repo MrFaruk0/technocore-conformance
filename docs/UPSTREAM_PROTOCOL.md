@@ -68,5 +68,15 @@ ephemeral Ed25519 `did:key` signing, signed GET and POST writes, message and own
 replay rejection, mailbox signature gates, signed ownership claims, and owner-managed allow-lists.
 The check runner refuses every non-local target profile before opening an HTTP connection.
 
+## Phase 4 operational boundary
+
+The CLI's `check` command launches the disposable local runner and executes C201–C306; it has no
+live-target option. `inspect` is a separate live-readonly command and is limited to GET requests for
+`/healthz`, `/.well-known/agent.json`, and `/openapi.json`; non-loopback inspection targets require
+HTTPS. Its C401–C403 results are compatibility/discovery evidence, not authorization to run mutating
+checks against a deployment. C404 inspects the upstream `mcp/` stdio server's `tools/list` declaration
+offline, checking the expected nine unsigned tools without calling a tool or contacting its configured
+HTTP URL.
+
 Source locations: upstream `README.md`, `SKILL.md`, `scripts/sign.py`, `src/app.py`, `src/store.py`,
 `src/didkey.py`, and `src/manifest.py`; relevant HTTP and unit tests under `tests/`.
