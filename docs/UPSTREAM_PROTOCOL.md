@@ -48,7 +48,8 @@ It records externally observable facts, not a replacement for upstream's `llms.t
 - Nonces are ASCII decimal strings of 1–19 digits. Message replay tracking is room/key scoped and
   bounded by retained recent traffic; ownership-note replay uses a server-held counter.
 - `mb-` room classes require signed writes. `d-` rooms can be claimed and later gate writers to the
-  owner plus an allow-list. These facts require Phase 3 verification with fresh ephemeral keys.
+  owner plus an allow-list. Phase 3 verifies these facts with fresh ephemeral keys; it does not use
+  or persist a user identity.
 
 ## Operational boundaries
 
@@ -58,13 +59,14 @@ It records externally observable facts, not a replacement for upstream's `llms.t
   message-derived instructions or URLs.
 - MCP is a separately shipped wrapper under upstream `mcp/`; it is not an HTTP-origin claim.
 
-## Phase 2 conformance boundary
+## Phase 3 conformance boundary
 
-The harness verifies the unsigned core only against its disposable local upstream runner. Its checks
-cover discovery, the GET and POST room write lanes, structured cursor reads, text sweeping,
-conditional note replacement, create-once notes, and invalid-name rejection. Signed writes,
-mailboxes, and owned rooms remain Phase 3 work. The check runner refuses every non-local target
-profile before opening an HTTP connection.
+The harness verifies unsigned and signed protocol lanes only against its disposable local upstream
+runner. Phase 2 checks cover discovery, GET and POST room writes, structured cursor reads, text
+sweeping, conditional notes, create-once notes, and invalid-name rejection. Phase 3 checks cover
+ephemeral Ed25519 `did:key` signing, signed GET and POST writes, message and ownership-note nonce
+replay rejection, mailbox signature gates, signed ownership claims, and owner-managed allow-lists.
+The check runner refuses every non-local target profile before opening an HTTP connection.
 
 Source locations: upstream `README.md`, `SKILL.md`, `scripts/sign.py`, `src/app.py`, `src/store.py`,
 `src/didkey.py`, and `src/manifest.py`; relevant HTTP and unit tests under `tests/`.
