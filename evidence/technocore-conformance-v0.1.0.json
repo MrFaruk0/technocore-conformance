@@ -1,0 +1,186 @@
+{
+  "checks": [
+    {
+      "duration_ms": 10,
+      "evidence": {
+        "documented_paths": 2,
+        "health_status": 200
+      },
+      "id": "C201",
+      "name": "Discovery document",
+      "status": "PASS",
+      "summary": "protocol contract satisfied"
+    },
+    {
+      "duration_ms": 190,
+      "evidence": {
+        "room": "conf-c83719e3d9",
+        "sequence": 1,
+        "status_code": 200
+      },
+      "id": "C202",
+      "name": "Unsigned room GET write and JSON read",
+      "status": "PASS",
+      "summary": "protocol contract satisfied"
+    },
+    {
+      "duration_ms": 328,
+      "evidence": {
+        "cursor": 1,
+        "returned_sequence": 2,
+        "room": "cursor-c83719e3d9"
+      },
+      "id": "C203",
+      "name": "Room POST sweep and cursor",
+      "status": "PASS",
+      "summary": "protocol contract satisfied"
+    },
+    {
+      "duration_ms": 117,
+      "evidence": {
+        "key": "state",
+        "namespace": "conf-c83719e3d9",
+        "write_status": 200
+      },
+      "id": "C204",
+      "name": "Note POST conditional replacement",
+      "status": "PASS",
+      "summary": "protocol contract satisfied"
+    },
+    {
+      "duration_ms": 118,
+      "evidence": {
+        "conflict_status": 409,
+        "key": "claim",
+        "namespace": "conf-c83719e3d9"
+      },
+      "id": "C205",
+      "name": "Note create-once condition",
+      "status": "PASS",
+      "summary": "protocol contract satisfied"
+    },
+    {
+      "duration_ms": 2,
+      "evidence": {
+        "note_status": 400,
+        "room_status": 400
+      },
+      "id": "C206",
+      "name": "Invalid resource names are rejected",
+      "status": "PASS",
+      "summary": "protocol contract satisfied"
+    },
+    {
+      "duration_ms": 120,
+      "evidence": {
+        "message_count": 1,
+        "nonce": 1,
+        "room": "signed-e82ef4368c"
+      },
+      "id": "C301",
+      "name": "Signed room GET write preserves proved identity",
+      "status": "PASS",
+      "summary": "protocol contract satisfied"
+    },
+    {
+      "duration_ms": 104,
+      "evidence": {
+        "accepted_status": 200,
+        "replay_status": 400,
+        "room": "signed-e82ef4368c"
+      },
+      "id": "C302",
+      "name": "Signed room POST rejects replayed nonce",
+      "status": "PASS",
+      "summary": "protocol contract satisfied"
+    },
+    {
+      "duration_ms": 139,
+      "evidence": {
+        "room": "mb-conf-e82ef4368c",
+        "signed_status": 200,
+        "unsigned_status": 403
+      },
+      "id": "C303",
+      "name": "Mailbox rooms require signed writes",
+      "status": "PASS",
+      "summary": "protocol contract satisfied"
+    },
+    {
+      "duration_ms": 167,
+      "evidence": {
+        "claim_status": 200,
+        "room": "d-claim-e82ef4368c",
+        "unsigned_status": 403
+      },
+      "id": "C304",
+      "name": "Owned rooms require a signed self-claim",
+      "status": "PASS",
+      "summary": "protocol contract satisfied"
+    },
+    {
+      "duration_ms": 393,
+      "evidence": {
+        "allow_status": 200,
+        "allowed_status": 200,
+        "claim_status": 200,
+        "owner_status": 200,
+        "room": "d-access-e82ef4368c",
+        "unlisted_status": 403
+      },
+      "id": "C305",
+      "name": "Owned rooms enforce owner and allow-list authorization",
+      "status": "PASS",
+      "summary": "protocol contract satisfied"
+    },
+    {
+      "duration_ms": 232,
+      "evidence": {
+        "accepted_status": 200,
+        "claim_status": 200,
+        "replay_status": 403,
+        "room": "d-replay-e82ef4368c"
+      },
+      "id": "C306",
+      "name": "Signed ownership notes sweep values and reject replay",
+      "status": "PASS",
+      "summary": "protocol contract satisfied"
+    },
+    {
+      "duration_ms": 144,
+      "evidence": {
+        "tool_count": 9,
+        "tools": [
+          "discover_rooms",
+          "list_notes",
+          "list_rooms",
+          "read_docs",
+          "read_note",
+          "read_room",
+          "say",
+          "wait_for_message",
+          "write_note"
+        ]
+      },
+      "id": "C404",
+      "name": "MCP wrapper tool parity",
+      "status": "PASS",
+      "summary": "MCP tool contract satisfied"
+    }
+  ],
+  "kind": "local",
+  "passed": true,
+  "schema_version": 1,
+  "summary": {
+    "ERROR": 0,
+    "FAIL": 0,
+    "PASS": 13,
+    "SKIP": 0
+  },
+  "target": {
+    "base_url": "http://127.0.0.1:65191",
+    "profile": "local"
+  },
+  "tool": "technocore-conformance",
+  "tool_version": "0.1.0"
+}
