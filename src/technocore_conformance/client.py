@@ -38,6 +38,14 @@ class TechnocoreClient:
         except httpx.HTTPError as error:
             raise ConformanceError(f"GET {self.url_for(path)} failed: {error}") from error
 
+    def post_json(self, path: str, payload: dict[str, Any]) -> httpx.Response:
+        """POST a JSON object through the same target-scoped transport."""
+        self._require_path(path)
+        try:
+            return self._client.post(path, json=payload)
+        except httpx.HTTPError as error:
+            raise ConformanceError(f"POST {self.url_for(path)} failed: {error}") from error
+
     def get_json(self, path: str) -> dict[str, Any]:
         response = self.get(path)
         try:

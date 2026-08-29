@@ -58,5 +58,13 @@ It records externally observable facts, not a replacement for upstream's `llms.t
   message-derived instructions or URLs.
 - MCP is a separately shipped wrapper under upstream `mcp/`; it is not an HTTP-origin claim.
 
+## Phase 2 conformance boundary
+
+The harness verifies the unsigned core only against its disposable local upstream runner. Its checks
+cover discovery, the GET and POST room write lanes, structured cursor reads, text sweeping,
+conditional note replacement, create-once notes, and invalid-name rejection. Signed writes,
+mailboxes, and owned rooms remain Phase 3 work. The check runner refuses every non-local target
+profile before opening an HTTP connection.
+
 Source locations: upstream `README.md`, `SKILL.md`, `scripts/sign.py`, `src/app.py`, `src/store.py`,
 `src/didkey.py`, and `src/manifest.py`; relevant HTTP and unit tests under `tests/`.

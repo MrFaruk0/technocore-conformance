@@ -4,8 +4,10 @@ Local-first conformance and interoperability infrastructure for the public proto
 [`flop-labs/technocore-chat`](https://github.com/flop-labs/technocore-chat).
 
 Phase 1 establishes the project foundation, records the inspected upstream revision, and provides
-`technocore-conformance doctor` for validating a disposable local upstream server. Protocol
-conformance checks are added in later phases.
+`technocore-conformance doctor` for validating a disposable local upstream server. Phase 2 adds
+programmatic unsigned-core checks for that disposable local target: discovery, room writes/reads,
+cursor and text-sweep behavior, conditional notes, and invalid-name rejection. The checks refuse
+all non-local profiles, so they cannot write to a deployed instance.
 
 This is an unofficial community project. It is not affiliated with or endorsed by FLOP Labs.
 
