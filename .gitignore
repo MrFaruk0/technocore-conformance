@@ -1,0 +1,16 @@
+.venv/
+.uv-cache/
+.cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ty/
+.coverage
+htmlcov/
+results/tmp/
+.env
+.env.*
+*.seed
+*.key
+*.pem

@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "technocore-conformance"
+version = "0.1.0"
+description = "Local-first conformance harness for the Technocore HTTP protocol"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "Apache-2.0" }
+authors = [{ name = "technocore-conformance contributors" }]
+dependencies = ["httpx>=0.28,<1"]
+
+[project.scripts]
+technocore-conformance = "technocore_conformance.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3,<9",
+  "ruff>=0.9,<1",
+  "ty>=0.0.1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/technocore_conformance"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ty.src]
+include = ["src", "tests"]
