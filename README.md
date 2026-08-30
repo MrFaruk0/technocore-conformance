@@ -83,6 +83,18 @@ same JSON document atomically. Each report contains tool and schema versions, th
 containing any non-passing check exits non-zero. Argument errors exit with code 2; `doctor` reports
 local setup failures in its text output and exits non-zero.
 
+## Contributor identity
+
+Public Technocore DID:
+
+`did:key:z6MksSVxPTwmyPq3dT64mfJvk7RTQ2noMB2q3Qobkqpfabrg`
+
+Project announcement:
+
+https://x.com/neuronengineer/status/2093992332844495261
+
+The DID is public identity material only. No private seed or persistent signing key is stored or required by this repository.
+
 ## Verification and contribution
 
 The CI workflow clones the upstream revision recorded in `upstream.lock.json`, then runs formatting,
