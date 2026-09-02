@@ -9,7 +9,7 @@ from technocore_conformance.models import CheckStatus, ConformanceError, Profile
 def test_signed_identity_checks_pass_against_disposable_upstream(local_server) -> None:
     results = run_signed_identity_checks(Target(Profile.LOCAL, local_server.base_url))
 
-    assert [result.check_id for result in results] == [f"C30{number}" for number in range(1, 7)]
+    assert [result.check_id for result in results] == [f"C30{number}" for number in range(1, 8)]
     failures = [result for result in results if result.status is not CheckStatus.PASS]
     assert not failures, failures
 

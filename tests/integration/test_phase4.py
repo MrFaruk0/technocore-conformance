@@ -18,4 +18,4 @@ def test_mcp_tool_parity_passes_without_an_http_target(upstream_checkout) -> Non
     assert len(results) == 1
     assert results[0].check_id == "C404"
     assert results[0].status is CheckStatus.PASS
-    assert results[0].evidence["tool_count"] == 9
+    assert results[0].evidence["tool_count"] == 13

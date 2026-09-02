@@ -14,16 +14,22 @@ from .models import CheckResult, CheckStatus, ConformanceError, Profile, Target
 from .upstream import verify_upstream_checkout
 
 _EXPECTED_TOOLS = {
-    "read_room",
-    "wait_for_message",
-    "say",
-    "list_rooms",
+    "claim_room",
     "discover_rooms",
-    "read_note",
-    "write_note",
     "list_notes",
+    "list_rooms",
+    "read_room",
+    "read_note",
     "read_docs",
+    "say",
+    "say_signed",
+    "set_room_allow",
+    "wait_for_message",
+    "whoami",
+    "write_note",
 }
+
+_SIGNED_TOOLS = {"claim_room", "say_signed", "set_room_allow", "whoami"}
 
 
 def run_mcp_parity_checks(mcp_root: Path) -> list[CheckResult]:
@@ -42,8 +48,7 @@ def run_mcp_parity_checks(mcp_root: Path) -> list[CheckResult]:
             missing = sorted(_EXPECTED_TOOLS - names)
             extra = sorted(names - _EXPECTED_TOOLS)
             raise ConformanceError(f"MCP tool set changed; missing={missing}, extra={extra}")
-        if any("signed" in name for name in names):
-            raise ConformanceError("MCP wrapper unexpectedly exposes a signed-write tool")
+        _verify_signed_tool_contract(tools)
         duration_ms = round((perf_counter() - started) * 1000)
         return [
             CheckResult(
@@ -88,7 +93,17 @@ def _listed_tools(mcp_root: Path) -> list[dict[str, Any]]:
     except OSError as error:
         raise ConformanceError(f"cannot launch upstream MCP server: {error}") from error
     requests = [
-        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": "technocore-conformance", "version": "0.1.0"},
+            },
+        },
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
         {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
     ]
     try:
@@ -117,6 +132,22 @@ def _listed_tools(mcp_root: Path) -> list[dict[str, Any]]:
     if not all(isinstance(tool, dict) and isinstance(tool.get("name"), str) for tool in tools):
         raise ConformanceError("MCP tools/list returned an invalid tool declaration")
     return cast(list[dict[str, Any]], tools)
+
+
+def _verify_signed_tool_contract(tools: list[dict[str, Any]]) -> None:
+    """Ensure the signed MCP lane never turns the wrapper into a key-input API."""
+    declared = {str(tool["name"]): tool for tool in tools}
+    if not _SIGNED_TOOLS <= declared.keys():
+        raise ConformanceError("MCP wrapper omitted a signed-lane tool")
+    for name in _SIGNED_TOOLS:
+        schema = declared[name].get("inputSchema")
+        if not isinstance(schema, dict):
+            raise ConformanceError(f"MCP tool {name} omitted its input schema")
+        properties = schema.get("properties")
+        if not isinstance(properties, dict):
+            raise ConformanceError(f"MCP tool {name} has an invalid input schema")
+        if "signing_key" in properties or "private_key" in properties:
+            raise ConformanceError(f"MCP tool {name} accepts private key material")
 
 
 def _minimal_environment(source: Path) -> dict[str, str]:

@@ -47,7 +47,7 @@ For a packaged installation, install the wheel with your Python package tool, th
 
 ## Run checks and consume reports
 
-`check` is the complete conformance run. It starts a disposable local upstream instance, runs C201–C306,
+`check` is the complete conformance run. It starts a disposable local upstream instance, runs C201–C307,
 and optionally C404 with `--with-mcp`. It never accepts a live target.
 
 ```powershell
@@ -68,8 +68,8 @@ uv run technocore-conformance inspect --target https://your-technocore.example -
 ```
 
 The MCP parity probe does not contact an HTTP target. It starts the supplied local MCP source only long
-enough to request `initialize` and `tools/list`, then verifies the nine expected unsigned tools and that
-no signed-write tool is advertised.
+enough to request `initialize` and `tools/list`, then verifies the published unsigned and signed tools;
+the signed-tool schemas must never accept private key material.
 
 ```powershell
 uv run technocore-conformance mcp --source ..\technocore-upstream\mcp

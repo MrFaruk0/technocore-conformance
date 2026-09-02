@@ -6,8 +6,9 @@ import base64
 import unicodedata
 from dataclasses import dataclass
 
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 _BASE58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 _ED25519_MULTICODEC = b"\xed\x01"
@@ -31,6 +32,17 @@ def _base58_encode(value: bytes) -> str:
     return "1" * (len(value) - len(value.lstrip(b"\0"))) + encoded
 
 
+def _base58_decode(value: str) -> bytes:
+    number = 0
+    for character in value:
+        try:
+            number = number * 58 + _BASE58.index(character)
+        except ValueError as error:
+            raise ValueError("did:key contains a non-base58 character") from error
+    encoded = number.to_bytes((number.bit_length() + 7) // 8, "big")
+    return b"\0" * (len(value) - len(value.lstrip("1"))) + encoded
+
+
 @dataclass(frozen=True, slots=True)
 class EphemeralIdentity:
     """An in-memory private key that is discarded after one conformance run."""
@@ -41,6 +53,24 @@ class EphemeralIdentity:
     def sign(self, canonical: str) -> str:
         signature = self._private_key.sign(canonical.encode("utf-8"))
         return base64.urlsafe_b64encode(signature).decode("ascii").rstrip("=")
+
+
+def verify_did_signature(did: str, canonical: str, signature: str) -> bool:
+    """Verify a canonical signed-room record from public data only."""
+    if not did.startswith("did:key:z"):
+        return False
+    try:
+        material = _base58_decode(did.removeprefix("did:key:z"))
+        if not material.startswith(_ED25519_MULTICODEC) or len(material) != 34:
+            return False
+        padded = signature + "=" * (-len(signature) % 4)
+        raw_signature = base64.urlsafe_b64decode(padded.encode("ascii"))
+        Ed25519PublicKey.from_public_bytes(material[2:]).verify(
+            raw_signature, canonical.encode("utf-8")
+        )
+    except (InvalidSignature, ValueError):
+        return False
+    return True
 
 
 def new_ephemeral_identity() -> EphemeralIdentity:

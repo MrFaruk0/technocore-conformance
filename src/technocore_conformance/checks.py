@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from secrets import token_hex
 from typing import cast
 from urllib.parse import quote
 
 from .client import TechnocoreClient
-from .identity import EphemeralIdentity, new_ephemeral_identity, sweep_text
+from .identity import EphemeralIdentity, new_ephemeral_identity, sweep_text, verify_did_signature
 from .models import CheckResult, CheckStatus, ConformanceError, Profile, Target
 from .runner import Evidence, timed_result
 
@@ -173,6 +174,12 @@ def run_signed_identity_checks(target: Target) -> list[CheckResult]:
                 target=target,
                 operation=lambda: _check_signed_note_sweep_and_replay(client, replay_room),
             ),
+            _check(
+                check_id="C307",
+                name="Signed room export remains offline-verifiable",
+                target=target,
+                operation=lambda: _check_signed_room_export(client, signed_room, signer),
+            ),
         ]
 
 
@@ -278,6 +285,46 @@ def _check_signed_room_post_replay(
         "room": room,
         "accepted_status": accepted.status_code,
         "replay_status": replay.status_code,
+    }
+
+
+def _check_signed_room_export(
+    client: TechnocoreClient, room: str, identity: EphemeralIdentity
+) -> Evidence:
+    response = client.get(f"/r/{room}/export")
+    _require(response.status_code == 200, f"room export returned HTTP {response.status_code}")
+    _require(
+        response.headers.get("content-type", "").startswith("application/x-ndjson"),
+        "room export did not return JSONL",
+    )
+    records = [json.loads(line) for line in response.content.splitlines()]
+    _require(len(records) == 2, "room export did not retain both signed records")
+    record = records[0]
+    _require(isinstance(record, dict), "exported record is not an object")
+    did, nonce, text, signature = (
+        record.get("from"),
+        record.get("nonce"),
+        record.get("text"),
+        record.get("sig"),
+    )
+    _require(did == identity.did, "export did attribution changed")
+    _require(isinstance(nonce, int), "exported signed record omitted nonce")
+    _require(isinstance(text, str), "exported signed record omitted text")
+    _require(isinstance(signature, str), "exported signed record omitted signature")
+    canonical = f"{room}|{nonce}|{text}"
+    _require(
+        verify_did_signature(did, canonical, signature),
+        "exported signed record failed offline verification",
+    )
+    _require(
+        not verify_did_signature(did, f"{room}|{nonce}|{text} tampered", signature),
+        "offline verifier accepted a tampered exported record",
+    )
+    return {
+        "room": room,
+        "record_count": len(records),
+        "generation": response.headers.get("x-room-generation"),
+        "offline_verified": True,
     }
 
 
