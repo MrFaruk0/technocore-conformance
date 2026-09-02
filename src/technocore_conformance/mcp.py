@@ -7,7 +7,9 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from time import perf_counter
+from queue import Empty, Queue
+from threading import Thread
+from time import monotonic, perf_counter
 from typing import Any, cast
 
 from .models import CheckResult, CheckStatus, ConformanceError, Profile, Target
@@ -92,37 +94,28 @@ def _listed_tools(mcp_root: Path) -> list[dict[str, Any]]:
         )
     except OSError as error:
         raise ConformanceError(f"cannot launch upstream MCP server: {error}") from error
-    requests = [
-        {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "initialize",
-            "params": {
-                "protocolVersion": "2025-06-18",
-                "capabilities": {},
-                "clientInfo": {"name": "technocore-conformance", "version": "0.1.0"},
+    try:
+        _send(
+            process,
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "technocore-conformance", "version": "0.1.0"},
+                },
             },
-        },
-        {"jsonrpc": "2.0", "method": "notifications/initialized"},
-        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
-    ]
-    try:
-        stdout, stderr = process.communicate(
-            "".join(json.dumps(request) + "\n" for request in requests), timeout=5
         )
-    except subprocess.TimeoutExpired as error:
-        process.kill()
-        process.communicate()
-        raise ConformanceError("MCP server did not answer tools/list within 5 seconds") from error
-    if process.returncode:
-        raise ConformanceError(f"MCP server exited with {process.returncode}: {stderr.strip()}")
-    try:
-        replies = [json.loads(line) for line in stdout.splitlines() if line.strip()]
-    except json.JSONDecodeError as error:
-        raise ConformanceError(f"MCP stdio protocol failed: {error}") from error
-    reply = next(
-        (reply for reply in replies if isinstance(reply, dict) and reply.get("id") == 2), None
-    )
+        initialized = _read_reply(process, expected_id=1, timeout_seconds=5)
+        if not isinstance(initialized.get("result"), dict):
+            raise ConformanceError("MCP server rejected initialize")
+        _send(process, {"jsonrpc": "2.0", "method": "notifications/initialized"})
+        _send(process, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        reply = _read_reply(process, expected_id=2, timeout_seconds=5)
+    finally:
+        _stop_process(process)
     if not isinstance(reply, dict):
         raise ConformanceError("MCP server did not reply to tools/list")
     result = reply.get("result")
@@ -132,6 +125,67 @@ def _listed_tools(mcp_root: Path) -> list[dict[str, Any]]:
     if not all(isinstance(tool, dict) and isinstance(tool.get("name"), str) for tool in tools):
         raise ConformanceError("MCP tools/list returned an invalid tool declaration")
     return cast(list[dict[str, Any]], tools)
+
+
+def _send(process: subprocess.Popen[str], message: dict[str, object]) -> None:
+    if process.stdin is None:
+        raise ConformanceError("MCP server did not expose stdin")
+    try:
+        process.stdin.write(json.dumps(message) + "\n")
+        process.stdin.flush()
+    except OSError as error:
+        raise ConformanceError(f"cannot write MCP request: {error}") from error
+
+
+def _read_reply(
+    process: subprocess.Popen[str], *, expected_id: int, timeout_seconds: float
+) -> dict[str, object]:
+    """Read one JSON-RPC reply with a cross-platform pipe timeout."""
+    if process.stdout is None:
+        raise ConformanceError("MCP server did not expose stdout")
+    deadline = monotonic() + timeout_seconds
+    while True:
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            raise ConformanceError(
+                f"MCP server did not answer request {expected_id} within 5 seconds"
+            )
+        line = _read_line(process.stdout, remaining)
+        if not line:
+            stderr = process.stderr.read().strip() if process.stderr is not None else ""
+            raise ConformanceError(
+                f"MCP server closed stdout before request {expected_id}: {stderr}"
+            )
+        try:
+            reply = json.loads(line)
+        except json.JSONDecodeError as error:
+            raise ConformanceError(f"MCP stdio protocol failed: {error}") from error
+        if isinstance(reply, dict) and reply.get("id") == expected_id:
+            return cast(dict[str, object], reply)
+
+
+def _read_line(stream, timeout_seconds: float) -> str:
+    """`select` does not support Windows anonymous pipes, so use one bounded reader."""
+    lines: Queue[str] = Queue(maxsize=1)
+    Thread(target=lambda: lines.put(stream.readline()), daemon=True).start()
+    try:
+        return lines.get(timeout=timeout_seconds)
+    except Empty as error:
+        raise ConformanceError("MCP server did not answer within the allotted time") from error
+
+
+def _stop_process(process: subprocess.Popen[str]) -> None:
+    if process.stdin is not None and not process.stdin.closed:
+        process.stdin.close()
+    try:
+        process.wait(timeout=1)
+    except subprocess.TimeoutExpired:
+        process.terminate()
+        try:
+            process.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
 
 
 def _verify_signed_tool_contract(tools: list[dict[str, Any]]) -> None:
